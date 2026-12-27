@@ -1,0 +1,8 @@
+{
+  "appId": "com.fares.artfashon",
+  "appName": "𝑨𝒓𝒕 𝒇𝒂𝒔𝒉𝒐𝒏",
+  "webDir": "www",
+  "server": {
+    "cleartext": true
+  }
+}
