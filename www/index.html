@@ -55,6 +55,7 @@
     <option value="10">⏱️ عدد الجولات: 10 جولات (ماراثون)</option>
   </select>
   <button class="btn-green" onclick="hostGame()">👑 إنشاء غرفة (مضيف)</button>
+  <button style="background:linear-gradient(45deg,#8c7ae6,#e84393); margin-top:6px;" onclick="startSoloAI()">🤖 العب ضد الذكاء الاصطناعي (فردي)</button>
   <div style="margin: 8px 0; color: #aaa; font-size: 13px;">— أو انضم لغرفة صديقك بالكود —</div>
   <div style="display:flex; gap:6px;">
     <input id="room-code" style="margin:0;" placeholder="كود الغرفة (4 أرقام)">
@@ -267,5 +268,6 @@
   async function restartGame(){await fetch(`${baseUrl}/restart`,{method:"POST",body:JSON.stringify({})});}
   async function sendGuess(){const i=document.getElementById("guess-input");if(!i.value.trim())return;await fetch(`${baseUrl}/guess`,{method:"POST",body:JSON.stringify({name:myName,text:i.value})});i.value="";}
 </script>
+<script src="ai.js"></script>
 </body>
 </html>
