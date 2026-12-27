@@ -138,20 +138,39 @@ function nextSoloRound(){
     document.getElementById("status-bar").innerText = `🖌️ دورك! ارسم: [ ${aiCurrentWord} ]`;
     addSoloChat(`🔥 الجولة ${soloRound}: دورك ترسم وبوت الجن هيخمن!`);
 
-    const guesses = ["اممم خليني أشوف...", "شكلها حاجة جامدة!", "قربت أعرفها...", "يا ترى إيه دي؟"];
+    const roastMsgs = [
+      "🤖 بوت الجن: إيه الشخبطة دي؟ ارسم عدل!",
+      "🤖 بوت الجن: مش فاهم حاجة من الخطوط دي!",
+      "🤖 بوت الجن: محتاج تفاصيل أكتر عشان أعرفها...",
+      "🤖 بوت الجن: قربت أفهم بس كمل الرسمة!"
+    ];
     let gIdx = 0;
     aiDrawStep = setInterval(() => {
-      if(localActions.length < 3){ addSoloChat("🤖 بوت الجن: ارسم شوية خطوط عشان أخمن!"); return; }
-      if(gIdx < 3){
-        addSoloChat(`🤖 بوت الجن: ${guesses[gIdx++]}`);
-      } else {
+      // تحليل حقيقي للرسمة: عدد الخطوط وتنوع الألوان والمساحة المغطاة
+      const totalStrokes = localActions.length;
+      const uniqueColors = new Set(localActions.map(a => a.c)).size;
+      let minX=999, maxX=0, minY=999, maxY=0;
+      localActions.forEach(a => {
+        if(a.x1){ minX=Math.min(minX,a.x1); maxX=Math.max(maxX,a.x1); minY=Math.min(minY,a.y1); maxY=Math.max(maxY,a.y1); }
+      });
+      const area = (maxX - minX) * (maxY - minY);
+
+      if(totalStrokes < 18 || area < 4000){
+        addSoloChat(roastMsgs[gIdx % roastMsgs.length]);
+        gIdx++;
+        return;
+      }
+      // لن يجاوب صح إلا لو الرسمة كبيرة ومفصلة بجد (أكتر من 35 خط أو فيها ألوان متعددة)
+      if(totalStrokes >= 35 || (totalStrokes >= 22 && uniqueColors >= 2)){
         clearInterval(aiDrawStep);
         aiScore += 100;
-        addSoloChat(`🎉 بوت الجن 🤖 عرفها (${aiCurrentWord}) وكسب +100 نقطة!`);
+        addSoloChat(`🎉 بوت الجن 🤖: أيوه كده رسمة فنان! الكلمة (${aiCurrentWord}) +100 نقطة!`);
         launchConfetti(); playWinSound();
         setTimeout(nextSoloRound, 2500);
+      } else {
+        addSoloChat("🤖 بوت الجن: شكلها حلو بس ناقصها شوية تفاصيل أو ألوان!");
       }
-    }, 5500);
+    }, 5000);
   }
 
   aiTimer = setInterval(() => {

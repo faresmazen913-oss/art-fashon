@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build ELGEN ART APK
 
 on:
   push:
@@ -17,10 +17,15 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-      - name: Install and Build Android Project
+      - name: Generate 3D Icon & Build APK
         run: |
+          mkdir -p assets
+          pip install pillow
+          python make_icon.py
           npm install
           npx cap add android
+          npx capacitor-assets generate --android
+          sed -i 's|</manifest>|<uses-permission android:name="android.permission.RECORD_AUDIO" /></manifest>|g' android/app/src/main/AndroidManifest.xml
           npx cap sync android
           cd android
           chmod +x gradlew
@@ -28,5 +33,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: DrawGuess-APK
+          name: ArtFashon-FaresElgen-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk

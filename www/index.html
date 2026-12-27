@@ -112,6 +112,11 @@
     </div>
   </div>
 
+  <div style="display:flex; gap:5px; margin-bottom:5px;">
+    <button id="mic-btn" class="tool-btn" style="background:#0097e6; width:65%; font-size:13px;" ontouchstart="startTalk()" ontouchend="stopTalk()" onmousedown="startTalk()" onmouseup="stopTalk()">🎙️ اضغط باستمرار للتحدث</button>
+    <button id="dev-btn" class="tool-btn hidden" style="background:#fbc531; color:#000; width:35%; font-size:12px;" onclick="toggleDevPanel()">👑 تحكم المطور</button>
+  </div>
+  <div id="dev-panel" class="hidden" style="background:rgba(0,0,0,0.6); padding:8px; border-radius:10px; margin-bottom:6px; border:1px solid #fbc531;"></div>
   <div style="margin-bottom:5px;">
     <button id="surrender-btn" class="tool-btn" style="background:#7f8fa6; width:100%; font-size:13px;" onclick="voteSurrender()">🏳️ استسلام (يتطلب موافقة الكل)</button>
   </div>
@@ -145,6 +150,31 @@
   function playWinSound(){playTone(523,0.15,"triangle",0.25);setTimeout(()=>playTone(659,0.15,"triangle",0.25),120);setTimeout(()=>playTone(784,0.35,"triangle",0.3),240);}
   function launchConfetti(){const c=document.getElementById("confetti"),cx=c.getContext("2d");c.width=innerWidth;c.height=innerHeight;let p=Array.from({length:60},()=>({x:Math.random()*c.width,y:-20,r:6,col:`hsl(${Math.random()*360},100%,50%)`,vy:Math.random()*4+2}));let f=0;(function anim(){cx.clearRect(0,0,c.width,c.height);p.forEach(i=>{i.y+=i.vy;cx.fillStyle=i.col;cx.fillRect(i.x,i.y,i.r,i.r);});if(++f<80)requestAnimationFrame(anim);else cx.clearRect(0,0,c.width,c.height);})();}
 
+  let mediaRec=null, audioChunks=[], lastVoiceId=0, isHostUser=false;
+  function toggleDevPanel(){ document.getElementById("dev-panel").classList.toggle("hidden"); }
+  async function toggleMutePlayer(t){ await fetch(`${baseUrl}/mute`,{method:"POST",body:JSON.stringify({target:t})}); }
+  async function kickPlayer(t){ await fetch(`${baseUrl}/kick`,{method:"POST",body:JSON.stringify({target:t})}); }
+  async function startTalk(){
+    try{
+      const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+      mediaRec = new MediaRecorder(stream); audioChunks = [];
+      mediaRec.ondataavailable = e => audioChunks.push(e.data);
+      mediaRec.onstop = () => {
+        const reader = new FileReader();
+        reader.onloadend = () => fetch(`${baseUrl}/voice`,{method:"POST",body:JSON.stringify({name:myName,audio:reader.result})});
+        reader.readAsDataURL(new Blob(audioChunks));
+        stream.getTracks().forEach(t=>t.stop());
+      };
+      mediaRec.start();
+      document.getElementById("mic-btn").innerText = "🔴 جاري التسجيل... اترك للإرسال";
+      document.getElementById("mic-btn").style.background = "#e84118";
+    }catch(e){ alert("تأكد من إعطاء التطبيق صلاحية الميكروفون!"); }
+  }
+  function stopTalk(){
+    if(mediaRec && mediaRec.state !== "inactive"){ mediaRec.stop(); }
+    document.getElementById("mic-btn").innerText = "🎙️ اضغط باستمرار للتحدث";
+    document.getElementById("mic-btn").style.background = "#0097e6";
+  }
   async function hostGame(){await startConnection("localhost",true);}
   async function joinRoom(){
     const code=document.getElementById("room-code").value.trim();
@@ -160,6 +190,7 @@
       const res=await fetch(`${baseUrl}/join`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:myName,category:document.getElementById("category").value,max_rounds:document.getElementById("rounds-select").value,is_host:isHost,pin:pin})});
       if(res.status===403)return alert("كود الغرفة السري غلط! اسأل المضيف على الكود.");
       if(!res.ok)throw new Error();
+      if(isHost){ isHostUser=true; document.getElementById('dev-btn').classList.remove('hidden'); }
       document.getElementById("login-box").classList.add("hidden");document.getElementById("game-box").classList.remove("hidden");setInterval(syncState,500);
     }catch(e){alert("تعذر الاتصال بالسيرفر!");}
   }
@@ -220,6 +251,17 @@
           }
         }
         lastMsgCount = st.messages.length;
+      }
+      if(st.voice_clip && st.voice_clip.id > lastVoiceId){
+        lastVoiceId = st.voice_clip.id;
+        if(st.voice_clip.from !== myName && st.voice_clip.audio){ new Audio(st.voice_clip.audio).play().catch(()=>{}); }
+      }
+      if(isHostUser){
+        const dp = document.getElementById("dev-panel");
+        dp.innerHTML = "<div style='font-size:12px;color:#fbc531;margin-bottom:4px;'>👑 لوحة تحكم المطور FARES ELGEN</div>" + Object.keys(st.players).filter(p=>p!==myName).map(p=>{
+          const m = (st.muted||[]).includes(p);
+          return `<div style='display:flex;justify-content:space-between;margin:3px 0;font-size:13px;'><span>${p}</span><div><button class='tool-btn' style='background:${m?"#4cd137":"#e67e22"}' onclick='toggleMutePlayer("${p}")'>${m?"فك الكتم 🔊":"كتم 🔇"}</button> <button class='tool-btn' style='background:#e84118' onclick='kickPlayer("${p}")'>طرد 🚫</button></div></div>`;
+        }).join("");
       }
       const ch=document.getElementById("chat");ch.innerHTML=st.messages.slice(-15).map(m=>`<div>${m}</div>`).join("");ch.scrollTop=ch.scrollHeight;
     }catch(e){}

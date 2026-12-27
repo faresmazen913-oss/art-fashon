@@ -215,7 +215,7 @@ CATEGORIES = {
         "سواق"
     ]
 }
-state = {"players": {}, "drawer": None, "word": "", "category": "كوكتيل", "actions": [], "messages": [], "guessed": [], "used_words": [], "used_reroll": [], "surrender_votes": [], "round_end": 0, "round_num": 0, "used_reroll": [], "surrender_votes": [], "secret_pin": "1234", "max_rounds": 5, "game_over": False}
+state = {"players": {}, "drawer": None, "word": "", "category": "كوكتيل", "actions": [], "messages": [], "guessed": [], "muted": [], "voice_clip": {"id": 0, "from": "", "audio": ""}, "used_words": [], "used_reroll": [], "surrender_votes": [], "round_end": 0, "round_num": 0, "used_reroll": [], "surrender_votes": [], "secret_pin": "1234", "max_rounds": 5, "game_over": False}
 
 def start_new_round():
     names = list(state["players"].keys())
@@ -253,7 +253,7 @@ class GameHandler(BaseHTTPRequestHandler):
             res = dict(state)
             tl = max(0, int(state["round_end"] - time.time())) if state["drawer"] else 0
             res["time_left"] = tl
-            res["room_code"] = state["secret_pin"]
+            res["room_code"] = state["secret_pin"]; res["muted"] = state["muted"]; res["voice_clip"] = state["voice_clip"]
             w = state["word"]
             if state["drawer"] and w:
                 if tl <= 30:
@@ -273,7 +273,7 @@ class GameHandler(BaseHTTPRequestHandler):
             if data.get("is_host"):
                 if data.get("max_rounds"):
                     state["max_rounds"] = int(data["max_rounds"])
-                state.update({"players": {}, "drawer": None, "actions": [], "messages": [], "guessed": [], "used_words": [], "used_reroll": [], "surrender_votes": [], "round_num": 0, "used_reroll": [], "surrender_votes": [], "game_over": False, "secret_pin": str(random.randint(1000, 9999))})
+                state.update({"players": {}, "drawer": None, "actions": [], "messages": [], "guessed": [], "muted": [], "voice_clip": {"id": 0, "from": "", "audio": ""}, "used_words": [], "used_reroll": [], "surrender_votes": [], "round_num": 0, "used_reroll": [], "surrender_votes": [], "game_over": False, "secret_pin": str(random.randint(1000, 9999))})
                 if data.get("category"): state["category"] = data["category"]
             elif data.get("pin") != state["secret_pin"]:
                 self.send_response(403); self._cors(); self.end_headers(); return
@@ -308,6 +308,18 @@ class GameHandler(BaseHTTPRequestHandler):
                     state["messages"].append(f"🏳️ الكل وافق على الاستسلام! الكلمة كانت: {state['word']}")
                     start_new_round()
 
+        elif self.path == "/voice":
+            if data["name"] not in state["muted"]:
+                state["voice_clip"] = {"id": time.time(), "from": data["name"], "audio": data["audio"]}
+        elif self.path == "/mute":
+            target = data["target"]
+            if target in state["muted"]: state["muted"].remove(target)
+            else: state["muted"].append(target)
+        elif self.path == "/kick":
+            target = data["target"]
+            if target in state["players"]:
+                del state["players"][target]
+                state["messages"].append(f"🚫 قام المطور بطرد {target} من الغرفة!")
         elif self.path == "/restart":
             for p in state["players"]: state["players"][p] = 0
             state.update({"round_num": 0, "used_reroll": [], "surrender_votes": [], "game_over": False, "messages": ["🔄 جولة جديدة!"]}); start_new_round()
