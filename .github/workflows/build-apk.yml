@@ -22,7 +22,10 @@ jobs:
           mkdir -p assets
           pip install pillow
           python make_icon.py
+          cp assets/icon.png assets/icon-only.png
+          cp assets/icon.png assets/icon-foreground.png
           npm install
+          rm -rf android
           npx cap add android
           npx capacitor-assets generate --android
           sed -i 's|</manifest>|<uses-permission android:name="android.permission.RECORD_AUDIO" /></manifest>|g' android/app/src/main/AndroidManifest.xml
