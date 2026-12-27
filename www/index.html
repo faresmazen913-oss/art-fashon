@@ -8,6 +8,10 @@
   * { box-sizing: border-box; font-family: Tahoma, sans-serif; }
   body { background: linear-gradient(135deg, #090d16, #162238, #1f3354); color: white; margin: 0; padding: 8px; text-align: center; min-height: 100vh; user-select: none; }
   .brand-sig { font-size: 18px; font-weight: 900; letter-spacing: 2px; margin: 4px 0; background: linear-gradient(270deg, #ff0055, #ffcc00, #00ffcc, #0099ff, #cc00ff, #ff0055); background-size: 400% 400%; -webkit-background-clip: text; -webkit-text-fill-color: transparent; animation: rgbFlow 4s ease infinite; }
+    @keyframes quakeAnim { 0%,100%{transform:translate(0,0)} 20%{transform:translate(-8px,6px)} 40%{transform:translate(8px,-6px)} 60%{transform:translate(-6px,-6px)} 80%{transform:translate(6px,8px)} }
+  .quake-active { animation: quakeAnim 0.2s infinite; border-color: #ff4757 !important; }
+  .flip-active { transform: rotate(180deg) !important; transition: transform 0.4s; }
+  #smoke-overlay { position:absolute; top:0; left:0; width:100%; height:100%; background:radial-gradient(circle, rgba(180,180,180,0.92) 25%, rgba(90,90,90,0.96) 80%); pointer-events:none; z-index:50; }
   @keyframes rgbFlow { 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
   .card { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); padding: 12px; border-radius: 18px; width: 100%; max-width: 440px; margin: 6px auto; }
   input, select { padding: 11px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2); background: rgba(0,0,0,0.4); color: white; width: 100%; font-size: 15px; margin-bottom: 8px; text-align: center; outline: none; }
@@ -49,6 +53,10 @@
     <option value="ألعاب وكرتون">🎮 تصنيف: ألعاب وكرتون</option>
     <option value="مهن ووظائف">👨‍⚕️ تصنيف: مهن ووظائف</option>
   </select>
+  <select id="game-mode">
+    <option value="ffa">👤 نظام اللعب: فردي (الكل ضد الكل)</option>
+    <option value="teams">⚔️ نظام اللعب: فرق (2 ضد 2 - أحمر ضد أزرق)</option>
+  </select>
   <select id="rounds-select">
     <option value="3">⏱️ عدد الجولات: 3 جولات (سريع)</option>
     <option value="5" selected>⏱️ عدد الجولات: 5 جولات (متوسط)</option>
@@ -72,12 +80,13 @@
       <span id="room-badge" style="background:#00a8ff; color:#fff; padding:2px 8px; border-radius:8px; font-weight:bold;">كود: ----</span>
     </div>
   </div>
+  <div id="team-bar" class="hidden" style="display:flex;justify-content:space-around;background:rgba(0,0,0,0.4);padding:5px;border-radius:10px;margin-bottom:5px;font-weight:bold;font-size:14px;"><span style="color:#ff4757;">🔴 الأحمر: <b id="red-pts">0</b></span><span>⚔️</span><span style="color:#00a8ff;">🔵 الأزرق: <b id="blue-pts">0</b></span></div>
   <div id="scores" class="scores"></div>
   <div class="timer-bar"><div id="timer-fill"></div></div>
   <div id="status-bar" style="font-size:15px; color:#ffd200; font-weight:bold; margin:4px 0;">جاري الاتصال...</div>
   <div id="hint-bar" style="font-size:14px; color:#00ffcc; font-weight:bold; letter-spacing:2px; margin-bottom:4px;"></div>
 
-  <div class="canvas-wrap"><canvas id="board" width="360" height="300"></canvas></div>
+  <div id="c-wrap" class="canvas-wrap"><div id="smoke-overlay" class="hidden"></div><canvas id="board" width="360" height="300"></canvas></div>
 
   <div id="drawer-tools" class="hidden">
     <div class="colors">
@@ -121,6 +130,9 @@
     <button id="surrender-btn" class="tool-btn" style="background:#7f8fa6; width:100%; font-size:13px;" onclick="voteSurrender()">🏳️ استسلام (يتطلب موافقة الكل)</button>
   </div>
   <div id="chat"></div>
+  <div id="sabotage-bar" class="hidden" style="margin-bottom:5px;">
+    <button class="tool-btn" style="background:#e84118; width:100%; font-size:13px;" onclick="sendSabotage('quake',this)">⚡ زلزال السبورة (مرة واحدة)</button>
+  </div>
   <div id="guess-area" style="display:flex; gap:5px;">
     <input id="guess-input" style="margin:0; text-align:right;" placeholder="خمن الكلمة..." onkeypress="if(event.key==='Enter')sendGuess()">
     <button style="width:30%; margin:0;" onclick="sendGuess()">إرسال</button>
@@ -187,7 +199,7 @@
     myName=document.getElementById("username").value.trim();if(!myName)return alert("اكتب اسمك الأول!");
     baseUrl=`http://${ip}:8080`;
     try{
-      const res=await fetch(`${baseUrl}/join`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:myName,category:document.getElementById("category").value,max_rounds:document.getElementById("rounds-select").value,is_host:isHost,pin:pin})});
+      const res=await fetch(`${baseUrl}/join`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:myName,category:document.getElementById("category").value,max_rounds:document.getElementById("rounds-select").value,mode:document.getElementById("game-mode").value,is_host:isHost,pin:pin})});
       if(res.status===403)return alert("كود الغرفة السري غلط! اسأل المضيف على الكود.");
       if(!res.ok)throw new Error();
       if(isHost){ isHostUser=true; document.getElementById('dev-btn').classList.remove('hidden'); }
@@ -225,10 +237,10 @@
       const fill=document.getElementById("timer-fill");fill.style.width=((st.time_left/120)*100)+"%";fill.style.background=st.time_left<=10?"#ff4757":"#38ef7d";
       if(st.drawer&&st.time_left>0&&st.time_left<=10&&st.time_left!==lastTickSec){lastTickSec=st.time_left;playTone(st.time_left<=3?950:750,0.08,"square",0.12);}
 
-      isDrawer=(st.drawer===myName);const sb=document.getElementById("status-bar"),hb=document.getElementById("hint-bar");
+      isDrawer=(st.drawers||[st.drawer]).includes(myName);const sb=document.getElementById("status-bar"),hb=document.getElementById("hint-bar");
       if(!st.drawer){sb.innerText="⏳ في انتظار دخول لاعب آخر...";hb.innerText="";document.getElementById("drawer-tools").classList.add("hidden");}
-      else if(isDrawer){sb.innerText=`🖌️ ارسم: [ ${st.word} ]`;hb.innerText=st.hint?`التلميح الظاهر لهم: ${st.hint}`:"";document.getElementById("drawer-tools").classList.remove("hidden");document.getElementById("guess-area").classList.add("hidden");}
-      else{sb.innerText=`👀 ${st.drawer} يرسم... خمن بسرعة!`;hb.innerText=st.hint?`💡 تلميح: ${st.hint}`:"";document.getElementById("drawer-tools").classList.add("hidden");document.getElementById("guess-area").classList.remove("hidden");}
+      else if(isDrawer){sb.innerText=`🖌️ ارسم: [ ${st.word} ]`;hb.innerText=st.hint?`التلميح الظاهر لهم: ${st.hint}`:"";document.getElementById("drawer-tools").classList.remove("hidden");document.getElementById("guess-area").classList.add("hidden"); document.getElementById("sabotage-bar").classList.add("hidden");}
+      else{sb.innerText=`👀 ${st.drawer} يرسم... خمن بسرعة!`;hb.innerText=st.hint?`💡 تلميح: ${st.hint}`:"";document.getElementById("drawer-tools").classList.add("hidden");document.getElementById("guess-area").classList.remove("hidden"); document.getElementById("sabotage-bar").classList.remove("hidden");}
 
       const rb=document.getElementById("reroll-btn");
       if(rb){const used=(st.used_reroll||[]).includes(myName);rb.disabled=used;rb.style.opacity=used?"0.4":"1";rb.innerText=used?"تم التغيير 🚫":"تغيير الكلمة 🔄";}
@@ -263,6 +275,16 @@
           return `<div style='display:flex;justify-content:space-between;margin:3px 0;font-size:13px;'><span>${p}</span><div><button class='tool-btn' style='background:${m?"#4cd137":"#e67e22"}' onclick='toggleMutePlayer("${p}")'>${m?"فك الكتم 🔊":"كتم 🔇"}</button> <button class='tool-btn' style='background:#e84118' onclick='kickPlayer("${p}")'>طرد 🚫</button></div></div>`;
         }).join("");
       }
+      if(st.mode==="teams"){
+        document.getElementById("team-bar").classList.remove("hidden");
+        document.getElementById("red-pts").innerText = st.team_scores.red || 0;
+        document.getElementById("blue-pts").innerText = st.team_scores.blue || 0;
+      } else { document.getElementById("team-bar").classList.add("hidden"); }
+      const cw = document.getElementById("c-wrap"), sm = document.getElementById("smoke-overlay");
+      const sab = (st.sabotage && st.sabotage.type) || "";
+      cw.classList.toggle("quake-active", sab === "quake");
+      cw.classList.toggle("flip-active", sab === "flip");
+      sm.classList.toggle("hidden", sab !== "smoke");
       const ch=document.getElementById("chat");ch.innerHTML=st.messages.slice(-15).map(m=>`<div>${m}</div>`).join("");ch.scrollTop=ch.scrollHeight;
     }catch(e){}
   }
@@ -305,6 +327,10 @@
     lastPos=pos;
   },{passive:false});
 
+  async function sendSabotage(type, btn){
+    btn.disabled = true; btn.style.opacity = "0.4";
+    await fetch(`${baseUrl}/sabotage`,{method:"POST",body:JSON.stringify({name:myName,type:type})});
+  }
   async function rerollWord(){await fetch(`${baseUrl}/reroll`,{method:"POST",body:JSON.stringify({name:myName})});}
   async function voteSurrender(){await fetch(`${baseUrl}/surrender`,{method:"POST",body:JSON.stringify({name:myName})});}
   async function restartGame(){await fetch(`${baseUrl}/restart`,{method:"POST",body:JSON.stringify({})});}
