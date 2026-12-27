@@ -122,10 +122,10 @@
   </div>
 
   <div style="display:flex; gap:5px; margin-bottom:5px;">
-    <button id="mic-btn" class="tool-btn" style="background:#0097e6; width:65%; font-size:13px;" ontouchstart="startTalk()" ontouchend="stopTalk()" onmousedown="startTalk()" onmouseup="stopTalk()">🎙️ اضغط باستمرار للتحدث</button>
-    <button id="dev-btn" class="tool-btn hidden" style="background:#fbc531; color:#000; width:35%; font-size:12px;" onclick="toggleDevPanel()">👑 تحكم المطور</button>
+    <button id="mic-btn" class="tool-btn" style="background:#0097e6; width:100%; font-size:13px;" ontouchstart="startTalk()" ontouchend="stopTalk()" onmousedown="startTalk()" onmouseup="stopTalk()">🎙️ اضغط باستمرار للتحدث</button>
+    
   </div>
-  <div id="dev-panel" class="hidden" style="background:rgba(0,0,0,0.6); padding:8px; border-radius:10px; margin-bottom:6px; border:1px solid #fbc531;"></div>
+  
   <div style="margin-bottom:5px;">
     <button id="surrender-btn" class="tool-btn" style="background:#7f8fa6; width:100%; font-size:13px;" onclick="voteSurrender()">🏳️ استسلام (يتطلب موافقة الكل)</button>
   </div>
@@ -147,7 +147,7 @@
   <button class="btn-green" style="margin-top:10px;" onclick="restartGame()">جولة جديدة 🔄</button>
 </div>
 <script>
-  let myName="", baseUrl="", isDrawer=false, drawing=false, lastPos=null, localActions=[], serverActionCount=0;
+  let currentRound=0, myName="", baseUrl="", isDrawer=false, drawing=false, lastPos=null, localActions=[], serverActionCount=0;
   let currentColor="#000000", savedColor="#000000", currentSize=3, toolMode="brush", actionId=0, lastMsgCount=0, lastTickSec=-1, isMuted=false;
   let scale=1, panX=0, panY=0, startDist=0, startScale=1, isPanning=false, startPan={x:0,y:0};
   const canvas=document.getElementById("board"), ctx=canvas.getContext("2d",{willReadFrequently:true}), wrap=document.querySelector(".canvas-wrap");
@@ -157,7 +157,7 @@
   function toggleMute(){isMuted=!isMuted;document.getElementById("mute-btn").innerText=isMuted?"🔇":"🔊";}
   function playTone(f,d,t="sine",v=0.15){
     if(isMuted)return;
-    try{if(audioCtx.state==="suspended")audioCtx.resume();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=t;o.frequency.setValueAtTime(f,audioCtx.currentTime);g.gain.setValueAtTime(v,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+d);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+d);}catch(e){}
+    try{if(audioCtx.state==="suspended")audioCtx.resume();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=t;o.frequency.setValueAtTime(f,audioCtx.currentTime);g.gain.setValueAtTime(v,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+d);o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+d);}catch(e){ document.getElementById("status-bar").innerText = "خطأ: " + e.message; }
   }
   function playWinSound(){playTone(523,0.15,"triangle",0.25);setTimeout(()=>playTone(659,0.15,"triangle",0.25),120);setTimeout(()=>playTone(784,0.35,"triangle",0.3),240);}
   function launchConfetti(){const c=document.getElementById("confetti"),cx=c.getContext("2d");c.width=innerWidth;c.height=innerHeight;let p=Array.from({length:60},()=>({x:Math.random()*c.width,y:-20,r:6,col:`hsl(${Math.random()*360},100%,50%)`,vy:Math.random()*4+2}));let f=0;(function anim(){cx.clearRect(0,0,c.width,c.height);p.forEach(i=>{i.y+=i.vy;cx.fillStyle=i.col;cx.fillRect(i.x,i.y,i.r,i.r);});if(++f<80)requestAnimationFrame(anim);else cx.clearRect(0,0,c.width,c.height);})();}
@@ -189,11 +189,10 @@
   }
   async function hostGame(){await startConnection("localhost",true);}
   async function joinRoom(){
-    const code=document.getElementById("room-code").value.trim();
-    if(!code)return alert("اكتب كود الغرفة السري اللي ظاهر عند المضيف!");
-    const list=[window.location.hostname,"192.168.43.1","10.30.138.192","192.168.137.1","localhost"].filter(Boolean);
-    for(let ip of list){try{const r=await fetch(`http://${ip}:8080/state`,{signal:AbortSignal.timeout(700)});if(r.ok){await startConnection(ip,false,code);return;}}catch(e){}}
-    alert("مش لاقي الغرفة! تأكد إنك متصل بواي فاي المضيف.");
+    const code = document.getElementById("room-code").value.trim();
+    if(!code) return alert("اكتب كود الغرفة السري اللي ظاهر عند المضيف!");
+    const host = window.location.hostname || "localhost";
+    await startConnection(host, false, code);
   }
   async function startConnection(ip,isHost=false,pin=""){
     myName=document.getElementById("username").value.trim();if(!myName)return alert("اكتب اسمك الأول!");
@@ -202,7 +201,7 @@
       const res=await fetch(`${baseUrl}/join`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:myName,category:document.getElementById("category").value,max_rounds:document.getElementById("rounds-select").value,mode:document.getElementById("game-mode").value,is_host:isHost,pin:pin})});
       if(res.status===403)return alert("كود الغرفة السري غلط! اسأل المضيف على الكود.");
       if(!res.ok)throw new Error();
-      if(isHost){ isHostUser=true; document.getElementById('dev-btn').classList.remove('hidden'); }
+      
       document.getElementById("login-box").classList.add("hidden");document.getElementById("game-box").classList.remove("hidden");setInterval(syncState,500);
     }catch(e){alert("تعذر الاتصال بالسيرفر!");}
   }
@@ -222,36 +221,84 @@
 
   async function syncState(){
     try{
-      const st=await(await fetch(`${baseUrl}/state`)).json();
-      if(st.game_over){document.getElementById("game-box").classList.add("hidden");document.getElementById("podium-box").classList.remove("hidden");const sorted=Object.entries(st.players).sort((a,b)=>b[1]-a[1]);document.getElementById("podium-list").innerHTML=sorted.map(([p,s],i)=>`<div class="podium-item ${i===0?'first':''}">${i===0?'👑':i===1?'🥈':'🥉'} ${p}: ${s} نقطة</div>`).join("");return;}
-      document.getElementById("podium-box").classList.add("hidden");document.getElementById("game-box").classList.remove("hidden");
+      const r = await fetch(`${baseUrl}/state`);
+      const st = await r.json();
+      document.getElementById("room-badge").innerText = "🔑 كود: " + (st.room_code || st.secret_pin || "1234");
+
+      if(st.game_over){
+        document.getElementById("game-box").classList.add("hidden");
+        document.getElementById("podium-box").classList.remove("hidden");
+        const sorted = Object.entries(st.players || {}).sort((a,b)=>b[1]-a[1]);
+        document.getElementById("podium-list").innerHTML = sorted.map(([p,s],i)=>`<div class="podium-item ${i===0?'first':''}">${i===0?'👑':i===1?'🥈':'🥉'} ${p}: ${s} نقطة</div>`).join("");
+        return;
+      }
+
+      document.getElementById("podium-box").classList.add("hidden");
+      document.getElementById("game-box").classList.remove("hidden");
+
       if(st.round_num !== currentRound){
         currentRound = st.round_num;
         localActions = [];
         serverActionCount = 0;
         redrawAll([]);
       }
-      document.getElementById("round-info").innerText=`الجولة ${st.round_num}/${st.max_rounds}`;
-      document.getElementById("room-badge").innerText=`🔑 كود: ${st.room_code||"----"}`;
-      document.getElementById("scores").innerHTML=Object.entries(st.players).map(([p,s])=>`<span class="badge">👤 ${p}: ${s}</span>`).join("");
-      const fill=document.getElementById("timer-fill");fill.style.width=((st.time_left/120)*100)+"%";fill.style.background=st.time_left<=10?"#ff4757":"#38ef7d";
-      if(st.drawer&&st.time_left>0&&st.time_left<=10&&st.time_left!==lastTickSec){lastTickSec=st.time_left;playTone(st.time_left<=3?950:750,0.08,"square",0.12);}
 
-      isDrawer=(st.drawers||[st.drawer]).includes(myName);const sb=document.getElementById("status-bar"),hb=document.getElementById("hint-bar");
-      if(!st.drawer){sb.innerText="⏳ في انتظار دخول لاعب آخر...";hb.innerText="";document.getElementById("drawer-tools").classList.add("hidden");}
-      else if(isDrawer){sb.innerText=`🖌️ ارسم: [ ${st.word} ]`;hb.innerText=st.hint?`التلميح الظاهر لهم: ${st.hint}`:"";document.getElementById("drawer-tools").classList.remove("hidden");document.getElementById("guess-area").classList.add("hidden"); document.getElementById("sabotage-bar").classList.add("hidden");}
-      else{sb.innerText=`👀 ${st.drawer} يرسم... خمن بسرعة!`;hb.innerText=st.hint?`💡 تلميح: ${st.hint}`:"";document.getElementById("drawer-tools").classList.add("hidden");document.getElementById("guess-area").classList.remove("hidden"); document.getElementById("sabotage-bar").classList.remove("hidden");}
+      document.getElementById("round-info").innerText = `الجولة ${st.round_num}/${st.max_rounds}`;
+      document.getElementById("scores").innerHTML = Object.entries(st.players || {}).map(([p,s])=>`<span class="badge">👤 ${p}: ${s}</span>`).join("");
 
-      const rb=document.getElementById("reroll-btn");
-      if(rb){const used=(st.used_reroll||[]).includes(myName);rb.disabled=used;rb.style.opacity=used?"0.4":"1";rb.innerText=used?"تم التغيير 🚫":"تغيير الكلمة 🔄";}
+      if(st.mode === "teams" && st.team_scores){
+        document.getElementById("team-bar").classList.remove("hidden");
+        document.getElementById("red-pts").innerText = st.team_scores.red || 0;
+        document.getElementById("blue-pts").innerText = st.team_scores.blue || 0;
+      } else {
+        document.getElementById("team-bar").classList.add("hidden");
+      }
 
-      const sbtn=document.getElementById("surrender-btn");
-      if(sbtn&&st.drawer){const votes=st.surrender_votes||[],tot=Object.keys(st.players).length;if(votes.includes(myName)){sbtn.innerText=`⏳ في انتظار موافقة الباقي (${votes.length}/${tot})...`;sbtn.style.background="#e1b12c";sbtn.style.color="#000";}else if(votes.length>0){sbtn.innerText=`✅ اضغط للموافقة على الاستسلام (${votes.length}/${tot})`;sbtn.style.background="#4cd137";sbtn.style.color="#000";}else{sbtn.innerText="🏳️ استسلام (يتطلب موافقة الكل)";sbtn.style.background="#7f8fa6";sbtn.style.color="#fff";}}
+      const fill = document.getElementById("timer-fill");
+      fill.style.width = ((st.time_left / 120) * 100) + "%";
+      fill.style.background = st.time_left <= 10 ? "#ff4757" : "#38ef7d";
 
-      if(!isDrawer&&st.actions.length!==serverActionCount){if(st.actions.length<serverActionCount)redrawAll(st.actions);else for(let i=serverActionCount;i<st.actions.length;i++)applyAction(st.actions[i]);serverActionCount=st.actions.length;}
-      else if(isDrawer&&st.actions.length===0&&localActions.length>0){localActions=[];redrawAll([]);}
-      if(st.messages.length > lastMsgCount){
-        const newMsgs = st.messages.slice(lastMsgCount);
+      const drawersList = st.drawers || (st.drawer ? [st.drawer] : []);
+      isDrawer = drawersList.includes(myName);
+
+      const sb = document.getElementById("status-bar");
+      const hb = document.getElementById("hint-bar");
+
+      if(!st.drawer){
+        sb.innerText = "⏳ في انتظار دخول لاعب آخر...";
+        hb.innerText = "";
+        document.getElementById("drawer-tools").classList.add("hidden");
+        document.getElementById("sabotage-bar").classList.add("hidden");
+      } else if(isDrawer){
+        sb.innerText = `🖌️ ارسم: [ ${st.word} ]`;
+        hb.innerText = st.hint ? `التلميح الظاهر لهم: ${st.hint}` : "";
+        document.getElementById("drawer-tools").classList.remove("hidden");
+        document.getElementById("guess-area").classList.add("hidden");
+        document.getElementById("sabotage-bar").classList.add("hidden");
+      } else {
+        sb.innerText = `👀 ${st.drawer} يرسم... خمن بسرعة!`;
+        hb.innerText = st.hint ? `💡 تلميح: ${st.hint}` : "";
+        document.getElementById("drawer-tools").classList.add("hidden");
+        document.getElementById("guess-area").classList.remove("hidden");
+        document.getElementById("sabotage-bar").classList.remove("hidden");
+      }
+
+      const cw = document.getElementById("c-wrap");
+      const sab = (st.sabotage && st.sabotage.type) || "";
+      if(cw) cw.classList.toggle("quake-active", sab === "quake");
+
+      const actions = st.actions || [];
+      if(!isDrawer && actions.length !== serverActionCount){
+        if(actions.length < serverActionCount) redrawAll(actions);
+        else for(let i=serverActionCount; i<actions.length; i++) applyAction(actions[i]);
+        serverActionCount = actions.length;
+      } else if(isDrawer && actions.length === 0 && localActions.length > 0){
+        localActions = []; redrawAll([]);
+      }
+
+      const msgs = st.messages || [];
+      if(msgs.length > lastMsgCount){
+        const newMsgs = msgs.slice(lastMsgCount);
         for(let m of newMsgs){
           if(m.includes("جابها صح")){
             launchConfetti(); playWinSound();
@@ -262,33 +309,14 @@
             setTimeout(() => wb.classList.add("hidden"), 3200);
           }
         }
-        lastMsgCount = st.messages.length;
+        lastMsgCount = msgs.length;
       }
-      if(st.voice_clip && st.voice_clip.id > lastVoiceId){
-        lastVoiceId = st.voice_clip.id;
-        if(st.voice_clip.from !== myName && st.voice_clip.audio){ new Audio(st.voice_clip.audio).play().catch(()=>{}); }
-      }
-      if(isHostUser){
-        const dp = document.getElementById("dev-panel");
-        dp.innerHTML = "<div style='font-size:12px;color:#fbc531;margin-bottom:4px;'>👑 لوحة تحكم المطور FARES ELGEN</div>" + Object.keys(st.players).filter(p=>p!==myName).map(p=>{
-          const m = (st.muted||[]).includes(p);
-          return `<div style='display:flex;justify-content:space-between;margin:3px 0;font-size:13px;'><span>${p}</span><div><button class='tool-btn' style='background:${m?"#4cd137":"#e67e22"}' onclick='toggleMutePlayer("${p}")'>${m?"فك الكتم 🔊":"كتم 🔇"}</button> <button class='tool-btn' style='background:#e84118' onclick='kickPlayer("${p}")'>طرد 🚫</button></div></div>`;
-        }).join("");
-      }
-      if(st.mode==="teams"){
-        document.getElementById("team-bar").classList.remove("hidden");
-        document.getElementById("red-pts").innerText = st.team_scores.red || 0;
-        document.getElementById("blue-pts").innerText = st.team_scores.blue || 0;
-      } else { document.getElementById("team-bar").classList.add("hidden"); }
-      const cw = document.getElementById("c-wrap"), sm = document.getElementById("smoke-overlay");
-      const sab = (st.sabotage && st.sabotage.type) || "";
-      cw.classList.toggle("quake-active", sab === "quake");
-      cw.classList.toggle("flip-active", sab === "flip");
-      sm.classList.toggle("hidden", sab !== "smoke");
-      const ch=document.getElementById("chat");ch.innerHTML=st.messages.slice(-15).map(m=>`<div>${m}</div>`).join("");ch.scrollTop=ch.scrollHeight;
-    }catch(e){}
-  }
 
+      const ch = document.getElementById("chat");
+      ch.innerHTML = msgs.slice(-15).map(m=>`<div>${m}</div>`).join("");
+      ch.scrollTop = ch.scrollHeight;
+    }catch(e){ document.getElementById("status-bar").innerText = "خطأ: " + e.message; }
+  }
   function updateTransform(){canvas.style.transform=`translate(${panX}px,${panY}px) scale(${scale})`;}
   wrap.addEventListener("touchstart",e=>{if(e.touches.length===2){drawing=false;isPanning=true;startDist=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);startScale=scale;startPan={x:(e.touches[0].clientX+e.touches[1].clientX)/2-panX,y:(e.touches[0].clientY+e.touches[1].clientY)/2-panY};}},{passive:false});
   wrap.addEventListener("touchmove",e=>{if(e.touches.length===2&&isPanning){e.preventDefault();const dist=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);scale=Math.min(Math.max(1,startScale*(dist/startDist)),4);const midX=(e.touches[0].clientX+e.touches[1].clientX)/2,midY=(e.touches[0].clientY+e.touches[1].clientY)/2;panX=midX-startPan.x;panY=midY-startPan.y;if(scale===1){panX=0;panY=0;}updateTransform();}},{passive:false});

@@ -275,7 +275,7 @@ class GameHandler(BaseHTTPRequestHandler):
                     state["max_rounds"] = int(data["max_rounds"])
                 state.update({"players": {}, "drawer": None, "actions": [], "messages": [], "guessed": [], "muted": [], "voice_clip": {"id": 0, "from": "", "audio": ""}, "used_words": [], "used_reroll": [], "surrender_votes": [], "round_num": 0, "used_reroll": [], "surrender_votes": [], "game_over": False, "secret_pin": str(random.randint(1000, 9999))})
                 if data.get("category"): state["category"] = data["category"]
-            elif data.get("pin") != state["secret_pin"]:
+            elif str(data.get("pin", "")).strip() != str(state["secret_pin"]).strip():
                 self.send_response(403); self._cors(); self.end_headers(); return
             if name and name not in state["players"]:
                 state["players"][name] = 0; state["messages"].append(f"✨ انضم {name}!")
