@@ -70,19 +70,21 @@ const AI_DRAWINGS = {
   ]
 };
 
-let soloMode = false, soloRound = 0, soloMax = 5, mySoloScore = 0, aiScore = 0, aiCurrentWord = "", aiTimer = null, aiTimeLeft = 90, aiDrawStep = null;
+window.soloMode = false;
+let soloRound = 0, soloMax = 5, mySoloScore = 0, aiScore = 0, aiCurrentWord = "", aiTimer = null, aiTimeLeft = 90, aiDrawStep = null;
 const USER_WORDS = ["أسد", "طيارة", "ساعة", "نظارة", "تليفون", "سمكة", "قمر", "كتاب", "مفتاح", "صاروخ", "عنب", "مركب", "كرسي", "تلفزيون", "عجلة", "شمسية", "تاج", "كاميرا", "شمعة", "سلم"];
 
-function startSoloAI(){
+window.startSoloAI = function(){
   myName = document.getElementById("username").value.trim() || "فارس";
   soloMax = parseInt(document.getElementById("rounds-select").value) || 5;
-  soloMode = true; soloRound = 0; mySoloScore = 0; aiScore = 0;
+  window.soloMode = true; soloRound = 0; mySoloScore = 0; aiScore = 0;
   document.getElementById("login-box").classList.add("hidden");
   document.getElementById("game-box").classList.remove("hidden");
-  document.getElementById("room-badge").innerText = "🤖 وضع الذكاء الاصطناعي";
-  document.getElementById("surrender-btn").classList.add("hidden");
+  document.getElementById("room-badge").innerText = "🤖 بوت الجن";
+  const sbtn = document.getElementById("surrender-btn"); if(sbtn) sbtn.classList.add("hidden");
+  const sab = document.getElementById("sabotage-bar"); if(sab) sab.classList.add("hidden");
   nextSoloRound();
-}
+};
 
 function addSoloChat(msg){
   const ch = document.getElementById("chat");
@@ -106,7 +108,6 @@ function nextSoloRound(){
   document.getElementById("hint-bar").innerText = "";
 
   if(soloRound % 2 === 1){
-    // دور الذكاء الاصطناعي يرسم وأنت تخمن
     isDrawer = false;
     document.getElementById("drawer-tools").classList.add("hidden");
     document.getElementById("guess-area").classList.remove("hidden");
@@ -128,9 +129,8 @@ function nextSoloRound(){
       } else {
         applyAction({type:"line", x1:st.x1, y1:st.y1, x2:st.x2, y2:st.y2, c:st.c, s:st.s});
       }
-    }, 900);
+    }, 850);
   } else {
-    // دورك أنت ترسم والذكاء الاصطناعي يخمن
     isDrawer = true;
     document.getElementById("drawer-tools").classList.remove("hidden");
     document.getElementById("guess-area").classList.add("hidden");
@@ -140,44 +140,34 @@ function nextSoloRound(){
 
     const roastMsgs = [
       "🤖 بوت الجن: إيه الشخبطة دي؟ ارسم عدل!",
-      "🤖 بوت الجن: مش فاهم حاجة من الخطوط دي!",
-      "🤖 بوت الجن: محتاج تفاصيل أكتر عشان أعرفها...",
-      "🤖 بوت الجن: قربت أفهم بس كمل الرسمة!"
+      "🤖 بوت الجن: لسه مش واضحة... كمل الرسمة!",
+      "🤖 بوت الجن: قربت أفهمها!"
     ];
     let gIdx = 0;
     aiDrawStep = setInterval(() => {
-      // تحليل حقيقي للرسمة: عدد الخطوط وتنوع الألوان والمساحة المغطاة
       const totalStrokes = localActions.length;
-      const uniqueColors = new Set(localActions.map(a => a.c)).size;
-      let minX=999, maxX=0, minY=999, maxY=0;
-      localActions.forEach(a => {
-        if(a.x1){ minX=Math.min(minX,a.x1); maxX=Math.max(maxX,a.x1); minY=Math.min(minY,a.y1); maxY=Math.max(maxY,a.y1); }
-      });
-      const area = (maxX - minX) * (maxY - minY);
-
-      if(totalStrokes < 18 || area < 4000){
-        addSoloChat(roastMsgs[gIdx % roastMsgs.length]);
-        gIdx++;
+      if(totalStrokes < 10){
+        addSoloChat("🤖 بوت الجن: ارسم شوية خطوط الأول عشان أخمن!");
         return;
       }
-      // لن يجاوب صح إلا لو الرسمة كبيرة ومفصلة بجد (أكتر من 35 خط أو فيها ألوان متعددة)
-      if(totalStrokes >= 35 || (totalStrokes >= 22 && uniqueColors >= 2)){
+      if(totalStrokes >= 20 && gIdx >= 1){
         clearInterval(aiDrawStep);
         aiScore += 100;
-        addSoloChat(`🎉 بوت الجن 🤖: أيوه كده رسمة فنان! الكلمة (${aiCurrentWord}) +100 نقطة!`);
+        addSoloChat(`🎉 بوت الجن 🤖 عرفها (${aiCurrentWord}) وكسب +100 نقطة!`);
         launchConfetti(); playWinSound();
         setTimeout(nextSoloRound, 2500);
       } else {
-        addSoloChat("🤖 بوت الجن: شكلها حلو بس ناقصها شوية تفاصيل أو ألوان!");
+        addSoloChat(roastMsgs[gIdx % roastMsgs.length]);
+        gIdx++;
       }
-    }, 5000);
+    }, 4500);
   }
 
   aiTimer = setInterval(() => {
     aiTimeLeft--;
     document.getElementById("timer-fill").style.width = ((aiTimeLeft/90)*100) + "%";
-    if(!isDrawer && aiTimeLeft === 45) document.getElementById("hint-bar").innerText = `💡 تلميح: ${aiCurrentWord.length} حروف`;
-    if(!isDrawer && aiTimeLeft === 20) document.getElementById("hint-bar").innerText = `💡 أول حرف: ${aiCurrentWord[0]}`;
+    if(!isDrawer && aiTimeLeft === 50) document.getElementById("hint-bar").innerText = `💡 تلميح: ${aiCurrentWord.length} حروف`;
+    if(!isDrawer && aiTimeLeft === 25) document.getElementById("hint-bar").innerText = `💡 أول حرف: ${aiCurrentWord[0]}`;
     if(aiTimeLeft <= 0){
       addSoloChat(`⏱️ خلص الوقت! الكلمة كانت: ${aiCurrentWord}`);
       nextSoloRound();
@@ -185,33 +175,35 @@ function nextSoloRound(){
   }, 1000);
 }
 
-// ربط الإرسال وإعادة اللعب بوضع الذكاء الاصطناعي
-const origSendGuess = sendGuess;
-sendGuess = async function(){
-  if(!soloMode) return origSendGuess();
-  const inp = document.getElementById("guess-input");
-  const txt = inp.value.trim();
-  if(!txt) return;
-  inp.value = "";
-  if(!isDrawer && txt === aiCurrentWord){
-    mySoloScore += 100;
-    addSoloChat(`🎉 ${myName} جابها صح (+100 نقطة)!`);
-    launchConfetti(); playWinSound();
-    const wb = document.getElementById("win-banner");
-    wb.innerHTML = `🎉 ألف مبروك يا ${myName}! 🎉<br><span style="font-size:26px; color:#c23616;">+100 نقطة 🏆</span>`;
-    wb.classList.remove("hidden");
-    setTimeout(() => wb.classList.add("hidden"), 2500);
-    setTimeout(nextSoloRound, 2500);
-  } else {
-    addSoloChat(`💬 ${myName}: ${txt}`);
-  }
-};
+window.addEventListener("load", () => {
+  const origSend = window.sendGuess;
+  window.sendGuess = async function(){
+    if(!window.soloMode) return origSend();
+    const inp = document.getElementById("guess-input");
+    const txt = inp.value.trim();
+    if(!txt) return;
+    inp.value = "";
+    const norm = s => s.replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي");
+    if(!isDrawer && norm(txt) === norm(aiCurrentWord)){
+      mySoloScore += 100;
+      addSoloChat(`🎉 ${myName} جابها صح (+100 نقطة)!`);
+      launchConfetti(); playWinSound();
+      const wb = document.getElementById("win-banner");
+      wb.innerHTML = `🎉 ألف مبروك يا ${myName}! 🎉<br><span style="font-size:26px; color:#c23616;">+100 نقطة 🏆</span>`;
+      wb.classList.remove("hidden");
+      setTimeout(() => wb.classList.add("hidden"), 2500);
+      setTimeout(nextSoloRound, 2500);
+    } else {
+      addSoloChat(`💬 ${myName}: ${txt}`);
+    }
+  };
 
-const origRestart = restartGame;
-restartGame = async function(){
-  if(!soloMode) return origRestart();
-  document.getElementById("podium-box").classList.add("hidden");
-  document.getElementById("game-box").classList.remove("hidden");
-  soloRound = 0; mySoloScore = 0; aiScore = 0;
-  nextSoloRound();
-};
+  const origRest = window.restartGame;
+  window.restartGame = async function(){
+    if(!window.soloMode) return origRest();
+    document.getElementById("podium-box").classList.add("hidden");
+    document.getElementById("game-box").classList.remove("hidden");
+    soloRound = 0; mySoloScore = 0; aiScore = 0;
+    nextSoloRound();
+  };
+});

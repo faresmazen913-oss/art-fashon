@@ -12,6 +12,8 @@
   .quake-active { animation: quakeAnim 0.2s infinite; border-color: #ff4757 !important; }
   .flip-active { transform: rotate(180deg) !important; transition: transform 0.4s; }
   #smoke-overlay { position:absolute; top:0; left:0; width:100%; height:100%; background:radial-gradient(circle, rgba(180,180,180,0.92) 25%, rgba(90,90,90,0.96) 80%); pointer-events:none; z-index:50; }
+    @keyframes floatUp { 0%{transform:translateY(0) scale(0.8);opacity:1} 100%{transform:translateY(-260px) scale(1.6);opacity:0} }
+  .fly-emoji { position:fixed; bottom:110px; font-size:38px; pointer-events:none; z-index:10002; animation:floatUp 1.8s ease-out forwards; }
   @keyframes rgbFlow { 0%{background-position:0% 50%} 50%{background-position:100% 50%} 100%{background-position:0% 50%} }
   .card { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15); padding: 12px; border-radius: 18px; width: 100%; max-width: 440px; margin: 6px auto; }
   input, select { padding: 11px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2); background: rgba(0,0,0,0.4); color: white; width: 100%; font-size: 15px; margin-bottom: 8px; text-align: center; outline: none; }
@@ -44,6 +46,10 @@
   <h2>👑 𝑨𝒓𝒕 𝒇𝒂𝒔𝒉𝒐𝒏</h2>
   <input id="username" placeholder="اكتب اسمك المستعار...">
   <select id="category">
+    <option value="مواقف تضحك">😂 تصنيف: مواقف وحاجات تضحك</option>
+    <option value="حاجات مصرية">🇪🇬 تصنيف: حاجات مصرية أصيلة</option>
+    <option value="مشاهد كوميدية">🎬 تصنيف: مشاهد كوميدية</option>
+    
     <option value="كوكتيل">🎲 تصنيف: كوكتيل شامل</option>
     <option value="أفلام ومسلسلات">🎬 تصنيف: أفلام ومسلسلات</option>
     <option value="أكلات ومشروبات">🍔 تصنيف: أكلات ومشروبات</option>
@@ -129,10 +135,13 @@
   <div style="margin-bottom:5px;">
     <button id="surrender-btn" class="tool-btn" style="background:#7f8fa6; width:100%; font-size:13px;" onclick="voteSurrender()">🏳️ استسلام (يتطلب موافقة الكل)</button>
   </div>
-  <div id="chat"></div>
-  <div id="sabotage-bar" class="hidden" style="margin-bottom:5px;">
-    <button class="tool-btn" style="background:#e84118; width:100%; font-size:13px;" onclick="sendSabotage('quake',this)">⚡ زلزال السبورة (مرة واحدة)</button>
+  <div style="display:flex; justify-content:space-around; gap:5px; margin-bottom:5px;">
+    <button class="tool-btn" style="width:24%; font-size:16px; padding:4px;" onclick="sendReact('😂')">😂</button>
+    <button class="tool-btn" style="width:24%; font-size:16px; padding:4px;" onclick="sendReact('👏')">👏</button>
+    <button class="tool-btn" style="width:24%; font-size:16px; padding:4px;" onclick="sendReact('🔥')">🔥</button>
+    <button class="tool-btn" style="width:24%; font-size:16px; padding:4px;" onclick="sendReact('💀')">💀</button>
   </div>
+  <div id="chat"></div>
   <div id="guess-area" style="display:flex; gap:5px;">
     <input id="guess-input" style="margin:0; text-align:right;" placeholder="خمن الكلمة..." onkeypress="if(event.key==='Enter')sendGuess()">
     <button style="width:30%; margin:0;" onclick="sendGuess()">إرسال</button>
@@ -162,6 +171,20 @@
   function playWinSound(){playTone(523,0.15,"triangle",0.25);setTimeout(()=>playTone(659,0.15,"triangle",0.25),120);setTimeout(()=>playTone(784,0.35,"triangle",0.3),240);}
   function launchConfetti(){const c=document.getElementById("confetti"),cx=c.getContext("2d");c.width=innerWidth;c.height=innerHeight;let p=Array.from({length:60},()=>({x:Math.random()*c.width,y:-20,r:6,col:`hsl(${Math.random()*360},100%,50%)`,vy:Math.random()*4+2}));let f=0;(function anim(){cx.clearRect(0,0,c.width,c.height);p.forEach(i=>{i.y+=i.vy;cx.fillStyle=i.col;cx.fillRect(i.x,i.y,i.r,i.r);});if(++f<80)requestAnimationFrame(anim);else cx.clearRect(0,0,c.width,c.height);})();}
 
+  let lastReactId = 0;
+  function spawnEmoji(em){
+    const el = document.createElement("div");
+    el.className = "fly-emoji";
+    el.innerText = em;
+    el.style.left = (20 + Math.random() * 60) + "%";
+    document.body.appendChild(el);
+    playTone(600, 0.08, "sine", 0.1);
+    setTimeout(() => el.remove(), 1800);
+  }
+  async function sendReact(em){
+    spawnEmoji(em);
+    if(!window.soloMode) await fetch(`${baseUrl}/react`,{method:"POST",body:JSON.stringify({emoji:em})});
+  }
   let mediaRec=null, audioChunks=[], lastVoiceId=0, isHostUser=false;
   function toggleDevPanel(){ document.getElementById("dev-panel").classList.toggle("hidden"); }
   async function toggleMutePlayer(t){ await fetch(`${baseUrl}/mute`,{method:"POST",body:JSON.stringify({target:t})}); }
@@ -268,25 +291,28 @@
         sb.innerText = "⏳ في انتظار دخول لاعب آخر...";
         hb.innerText = "";
         document.getElementById("drawer-tools").classList.add("hidden");
-        document.getElementById("sabotage-bar").classList.add("hidden");
+        
       } else if(isDrawer){
         sb.innerText = `🖌️ ارسم: [ ${st.word} ]`;
         hb.innerText = st.hint ? `التلميح الظاهر لهم: ${st.hint}` : "";
         document.getElementById("drawer-tools").classList.remove("hidden");
         document.getElementById("guess-area").classList.add("hidden");
-        document.getElementById("sabotage-bar").classList.add("hidden");
+        
       } else {
         sb.innerText = `👀 ${st.drawer} يرسم... خمن بسرعة!`;
         hb.innerText = st.hint ? `💡 تلميح: ${st.hint}` : "";
         document.getElementById("drawer-tools").classList.add("hidden");
         document.getElementById("guess-area").classList.remove("hidden");
-        document.getElementById("sabotage-bar").classList.remove("hidden");
+        
       }
 
-      const cw = document.getElementById("c-wrap");
+      const cw = document.querySelector(".canvas-wrap");
+      const gb = document.getElementById("game-box");
+      const sm = document.getElementById("smoke-overlay");
       const sab = (st.sabotage && st.sabotage.type) || "";
       if(cw) cw.classList.toggle("quake-active", sab === "quake");
-
+      if(gb) gb.classList.toggle("quake-active", sab === "quake");
+      if(sm) sm.classList.toggle("hidden", sab !== "smoke");
       const actions = st.actions || [];
       if(!isDrawer && actions.length !== serverActionCount){
         if(actions.length < serverActionCount) redrawAll(actions);
@@ -296,6 +322,10 @@
         localActions = []; redrawAll([]);
       }
 
+      if(st.reaction && st.reaction.id > lastReactId){
+        lastReactId = st.reaction.id;
+        spawnEmoji(st.reaction.emoji);
+      }
       const msgs = st.messages || [];
       if(msgs.length > lastMsgCount){
         const newMsgs = msgs.slice(lastMsgCount);
@@ -364,6 +394,210 @@
   async function restartGame(){await fetch(`${baseUrl}/restart`,{method:"POST",body:JSON.stringify({})});}
   async function sendGuess(){const i=document.getElementById("guess-input");if(!i.value.trim())return;await fetch(`${baseUrl}/guess`,{method:"POST",body:JSON.stringify({name:myName,text:i.value})});i.value="";}
 </script>
-<script src="ai.js"></script>
+<script>
+const AI_DRAWINGS = {
+  "شمس": [
+    {t:"circle", x:180, y:140, r:45, c:"#fbc531", s:6},
+    {t:"fill", x:180, y:140, c:"#fbc531"},
+    {t:"line", x1:180, y1:60, x2:180, y2:85, c:"#fa8231", s:5},
+    {t:"line", x1:180, y1:195, x2:180, y2:220, c:"#fa8231", s:5},
+    {t:"line", x1:100, y1:140, x2:125, y2:140, c:"#fa8231", s:5},
+    {t:"line", x1:235, y1:140, x2:260, y2:140, c:"#fa8231", s:5},
+    {t:"line", x1:125, y1:85, x2:142, y2:102, c:"#fa8231", s:5},
+    {t:"line", x1:218, y1:178, x2:235, y2:195, c:"#fa8231", s:5}
+  ],
+  "هرم": [
+    {t:"line", x1:180, y1:70, x2:90, y2:220, c:"#fa8231", s:5},
+    {t:"line", x1:90, y1:220, x2:270, y2:220, c:"#fa8231", s:5},
+    {t:"line", x1:270, y1:220, x2:180, y2:70, c:"#fa8231", s:5},
+    {t:"fill", x:180, y:160, c:"#fbc531"},
+    {t:"line", x1:145, y1:130, x2:215, y2:130, c:"#795548", s:3},
+    {t:"line", x1:120, y1:175, x2:240, y2:175, c:"#795548", s:3}
+  ],
+  "بيتزا": [
+    {t:"line", x1:180, y1:60, x2:100, y2:230, c:"#fa8231", s:6},
+    {t:"line", x1:180, y1:60, x2:260, y2:230, c:"#fa8231", s:6},
+    {t:"line", x1:100, y1:230, x2:260, y2:230, c:"#795548", s:10},
+    {t:"fill", x:180, y:160, c:"#fbc531"},
+    {t:"circle", x:180, y:130, r:10, c:"#e84118", s:6},
+    {t:"circle", x:155, y:185, r:10, c:"#e84118", s:6},
+    {t:"circle", x:205, y:190, r:10, c:"#e84118", s:6}
+  ],
+  "تفاحة": [
+    {t:"circle", x:180, y:160, r:55, c:"#e84118", s:6},
+    {t:"fill", x:180, y:160, c:"#e84118"},
+    {t:"line", x1:180, y1:105, x2:185, y2:75, c:"#795548", s:6},
+    {t:"circle", x:205, y:85, r:12, c:"#4cd137", s:5}
+  ],
+  "عربية": [
+    {t:"line", x1:80, y1:180, x2:280, y2:180, c:"#00a8ff", s:6},
+    {t:"line", x1:80, y1:180, x2:80, y2:145, c:"#00a8ff", s:6},
+    {t:"line", x1:80, y1:145, x2:125, y2:145, c:"#00a8ff", s:6},
+    {t:"line", x1:125, y1:145, x2:150, y2:105, c:"#00a8ff", s:6},
+    {t:"line", x1:150, y1:105, x2:225, y2:105, c:"#00a8ff", s:6},
+    {t:"line", x1:225, y1:105, x2:250, y2:145, c:"#00a8ff", s:6},
+    {t:"line", x1:250, y1:145, x2:280, y2:145, c:"#00a8ff", s:6},
+    {t:"line", x1:280, y1:145, x2:280, y2:180, c:"#00a8ff", s:6},
+    {t:"circle", x:125, y:185, r:20, c:"#000000", s:6},
+    {t:"circle", x:235, y:185, r:20, c:"#000000", s:6}
+  ],
+  "شجرة": [
+    {t:"line", x1:170, y1:240, x2:170, y2:150, c:"#795548", s:18},
+    {t:"line", x1:190, y1:240, x2:190, y2:150, c:"#795548", s:18},
+    {t:"circle", x:180, y:115, r:55, c:"#4cd137", s:6},
+    {t:"fill", x:180, y:115, c:"#4cd137"}
+  ],
+  "قطة": [
+    {t:"circle", x:180, y:160, r:50, c:"#000000", s:5},
+    {t:"line", x1:140, y1:125, x2:135, y2:85, c:"#000000", s:5},
+    {t:"line", x1:135, y1:85, x2:165, y2:112, c:"#000000", s:5},
+    {t:"line", x1:220, y1:125, x2:225, y2:85, c:"#000000", s:5},
+    {t:"line", x1:225, y1:85, x2:195, y2:112, c:"#000000", s:5},
+    {t:"circle", x:162, y:148, r:5, c:"#00a8ff", s:4},
+    {t:"circle", x:198, y:148, r:5, c:"#00a8ff", s:4},
+    {t:"line", x1:110, y1:160, x2:145, y2:165, c:"#000000", s:3},
+    {t:"line", x1:215, y1:165, x2:250, y2:160, c:"#000000", s:3}
+  ],
+  "قلب": [
+    {t:"line", x1:180, y1:220, x2:115, y2:145, c:"#e84118", s:6},
+    {t:"line", x1:180, y1:220, x2:245, y2:145, c:"#e84118", s:6},
+    {t:"circle", x:147, y:130, r:34, c:"#e84118", s:6},
+    {t:"circle", x:213, y:130, r:34, c:"#e84118", s:6},
+    {t:"fill", x:180, y:165, c:"#e84118"}
+  ]
+};
+
+window.soloMode = false;
+let soloRound = 0, soloMax = 5, mySoloScore = 0, aiScore = 0, aiCurrentWord = "", aiTimer = null, aiTimeLeft = 90, aiDrawStep = null;
+const VISUAL_DB = [
+      { word: "تفاحة",   cols: ["#e84118", "#c23616"], ratio: "square" },
+      { word: "طماطم",   cols: ["#e84118", "#c23616"], ratio: "square" },
+      { word: "قلب",     cols: ["#e84118", "#e84393"], ratio: "square" },
+      { word: "شمس",     cols: ["#fbc531", "#fa8231"], ratio: "square" },
+      { word: "كورة",    cols: ["#000000", "#fbc531", "#00a8ff"], ratio: "square" },
+      { word: "شجرة",    cols: ["#4cd137", "#009432", "#795548"], ratio: "tall" },
+      { word: "صاروخ",   cols: ["#e84118", "#00a8ff", "#7f8fa6"], ratio: "tall" },
+      { word: "شمسية",   cols: ["#00a8ff", "#e84118", "#8c7ae6", "#e84393"], ratio: "tall" },
+      { word: "قمر",     cols: ["#fbc531", "#00a8ff", "#192a56"], ratio: "tall" },
+      { word: "سلم",     cols: ["#795548", "#000000", "#fa8231"], ratio: "tall" },
+      { word: "هرم",     cols: ["#fbc531", "#fa8231", "#795548"], ratio: "wide" },
+      { word: "عربية",   cols: ["#00a8ff", "#e84118", "#000000"], ratio: "wide" },
+      { word: "سمكة",    cols: ["#00a8ff", "#fa8231", "#fbc531"], ratio: "wide" },
+      { word: "تاج",     cols: ["#fbc531", "#fa8231"], ratio: "wide" },
+      { word: "مفتاح",   cols: ["#fbc531", "#7f8fa6", "#000000"], ratio: "wide" },
+      { word: "نظارة",   cols: ["#000000", "#00a8ff", "#192a56"], ratio: "wide" },
+      { word: "علم مصر", cols: ["#e84118", "#000000", "#fbc531"], ratio: "wide" }
+    ];
+    const USER_WORDS = ["تفاحة", "قلب", "شمس", "شجرة", "صاروخ", "شمسية", "قمر", "سلم", "هرم", "عربية", "سمكة", "تاج", "مفتاح", "نظارة", "علم مصر"];
+    aiCurrentWord = USER_WORDS[Math.floor(Math.random() * USER_WORDS.length)];
+    document.getElementById("status-bar").innerText = `🖌️ دورك! ارسم: [ ${aiCurrentWord} ]`;
+    addSoloChat(`🔥 الجولة ${soloRound}: دورك ترسم وبوت الجن هيحاول يخمن رسمتك!`);
+
+    let triedWords = [];
+    aiDrawStep = setInterval(() => {
+      const totalStrokes = localActions.length;
+      if(totalStrokes < 10){
+        addSoloChat("🤖 بوت الجن: لسه مفيش ملامح واضحة...");
+        return;
+      }
+
+      let minX=999, maxX=0, minY=999, maxY=0;
+      const usedCols = new Set();
+      localActions.forEach(a => {
+        if(a.c) usedCols.add(a.c.toLowerCase());
+        if(a.x1 !== undefined){
+          minX = Math.min(minX, a.x1, a.x2); maxX = Math.max(maxX, a.x1, a.x2);
+          minY = Math.min(minY, a.y1, a.y2); maxY = Math.max(maxY, a.y1, a.y2);
+        }
+      });
+      const w = maxX - minX, h_box = maxY - minY;
+      let shape = "square";
+      if(w > h_box * 1.25) shape = "wide";
+      else if(h_box > w * 1.25) shape = "tall";
+
+      // البوت يبحث عن أقرب حاجة تشبه اللون والشكل المرسوم قدامه فعلاً
+      let candidates = VISUAL_DB.filter(item =>
+        !triedWords.includes(item.word) &&
+        item.cols.some(c => usedCols.has(c)) &&
+        item.ratio === shape
+      );
+      if(!candidates.length){
+        candidates = VISUAL_DB.filter(item => !triedWords.includes(item.word) && item.cols.some(c => usedCols.has(c)));
+      }
+      if(!candidates.length){
+        candidates = VISUAL_DB.filter(item => !triedWords.includes(item.word));
+      }
+      if(!candidates.length) triedWords = [];
+
+      // لو الرسمة لسه بسيطة (أقل من 35 خط)، البوت يخمن حاجات غلط تشبه الشكل الأول
+      let guessObj;
+      if(totalStrokes < 35){
+        const wrongOnes = candidates.filter(c => c.word !== aiCurrentWord);
+        guessObj = wrongOnes.length ? wrongOnes[Math.floor(Math.random()*wrongOnes.length)] : candidates[0];
+      } else {
+        guessObj = candidates[Math.floor(Math.random()*candidates.length)];
+      }
+
+      if(!guessObj) return;
+      triedWords.push(guessObj.word);
+
+      if(guessObj.word === aiCurrentWord && totalStrokes >= 30){
+        clearInterval(aiDrawStep);
+        aiScore += 100;
+        addSoloChat(`🎉 بوت الجن 🤖: ${guessObj.word}! عرفتها وكسبت +100 نقطة!`);
+        launchConfetti(); playWinSound();
+        setTimeout(nextSoloRound, 2500);
+      } else {
+        addSoloChat(`💬 بوت الجن 🤖: ${guessObj.word}؟`);
+      }
+    }, 3500);
+  }
+
+  aiTimer = setInterval(() => {
+    aiTimeLeft--;
+    document.getElementById("timer-fill").style.width = ((aiTimeLeft/90)*100) + "%";
+    if(!isDrawer && aiTimeLeft === 50) document.getElementById("hint-bar").innerText = `💡 تلميح: ${aiCurrentWord.length} حروف`;
+    if(!isDrawer && aiTimeLeft === 25) document.getElementById("hint-bar").innerText = `💡 أول حرف: ${aiCurrentWord[0]}`;
+    if(aiTimeLeft <= 0){
+      addSoloChat(`⏱️ خلص الوقت! الكلمة كانت: ${aiCurrentWord}`);
+      nextSoloRound();
+    }
+  }, 1000);
+}
+
+window.addEventListener("load", () => {
+  const origSend = window.sendGuess;
+  window.sendGuess = async function(){
+    if(!window.soloMode) return origSend();
+    const inp = document.getElementById("guess-input");
+    const txt = inp.value.trim();
+    if(!txt) return;
+    inp.value = "";
+    const norm = s => s.replace(/[أإآ]/g,"ا").replace(/ة/g,"ه").replace(/ى/g,"ي");
+    if(!isDrawer && norm(txt) === norm(aiCurrentWord)){
+      mySoloScore += 100;
+      addSoloChat(`🎉 ${myName} جابها صح (+100 نقطة)!`);
+      launchConfetti(); playWinSound();
+      const wb = document.getElementById("win-banner");
+      wb.innerHTML = `🎉 ألف مبروك يا ${myName}! 🎉<br><span style="font-size:26px; color:#c23616;">+100 نقطة 🏆</span>`;
+      wb.classList.remove("hidden");
+      setTimeout(() => wb.classList.add("hidden"), 2500);
+      setTimeout(nextSoloRound, 2500);
+    } else {
+      addSoloChat(`💬 ${myName}: ${txt}`);
+    }
+  };
+
+  const origRest = window.restartGame;
+  window.restartGame = async function(){
+    if(!window.soloMode) return origRest();
+    document.getElementById("podium-box").classList.add("hidden");
+    document.getElementById("game-box").classList.remove("hidden");
+    soloRound = 0; mySoloScore = 0; aiScore = 0;
+    nextSoloRound();
+  };
+});
+
+</script>
 </body>
 </html>

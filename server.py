@@ -3,46 +3,40 @@ import json, random, time
 
 CATEGORIES = {
     "كوكتيل": [
-        "أسد",
-        "طيارة",
-        "بيتزا",
-        "ساعة",
-        "شجرة",
-        "عربية",
-        "نظارة",
-        "تليفون",
-        "سمكة",
-        "هرم",
-        "قمر",
-        "كتاب",
-        "مفتاح",
+        "مهرج",
+        "قرصان",
+        "زومبي",
+        "شبح",
+        "نينجا",
+        "روبوت",
+        "ديناصور",
+        "أخطبوط",
+        "بطريق",
         "صاروخ",
-        "قطة",
-        "شمس",
-        "عنب",
-        "مركب",
-        "كرسي",
-        "تفاحة",
-        "تلفزيون",
-        "عجلة",
-        "شمسية",
-        "تاج",
-        "قلب",
-        "كمبيوتر",
-        "كاميرا",
-        "مقص",
-        "شمعة",
-        "سلم",
         "توك توك",
-        "مروحة",
-        "ثلاجة",
-        "سرير",
-        "باب",
-        "شباك",
-        "جزمة",
-        "قميص",
-        "بنطلون",
-        "طاقية"
+        "كشري",
+        "اللمبي",
+        "سبونج بوب",
+        "سبايدر مان",
+        "تاج",
+        "هرم",
+        "بركان",
+        "جزيرة",
+        "ساحر",
+        "ملك",
+        "وحش",
+        "فانوس",
+        "نظارة",
+        "بيتزا",
+        "بطيخ",
+        "آيس كريم",
+        "شمس",
+        "قمر",
+        "قطة",
+        "كلب",
+        "أسد",
+        "فيل",
+        "زرافة"
     ],
     "أفلام ومسلسلات": [
         "اللمبي",
@@ -213,9 +207,62 @@ CATEGORIES = {
         "نجار",
         "حداد",
         "سواق"
+    ],
+    "مواقف تضحك": [
+        "مهرج",
+        "قرصان",
+        "زومبي",
+        "شبح",
+        "حرامي",
+        "ساحر",
+        "وحش",
+        "روبوت",
+        "ديناصور",
+        "غوريلا",
+        "تمساح",
+        "ضفدع",
+        "صرصار",
+        "نحلة",
+        "خفاش",
+        "بومة"
+    ],
+    "حاجات مصرية": [
+        "عربية فول",
+        "كشري",
+        "طعمية",
+        "فانوس رمضان",
+        "عروسة المولد",
+        "توك توك",
+        "ميكروباص",
+        "قهوة بلدي",
+        "شبشب زنوبة",
+        "أنبوبة",
+        "عصير قصب",
+        "أهرامات",
+        "أبو الهول",
+        "برج القاهرة",
+        "محشي",
+        "ملوخية"
+    ],
+    "مشاهد كوميدية": [
+        "اللمبي",
+        "توم وجيري",
+        "سبونج بوب",
+        "سبايدر مان",
+        "باتمان",
+        "سوبر مان",
+        "الجوكر",
+        "ميكي ماوس",
+        "بكار",
+        "هاري بوتر",
+        "الكبير أوي",
+        "تيتانيك"
     ]
 }
-state = {"players": {}, "drawer": None, "word": "", "category": "كوكتيل", "actions": [], "messages": [], "guessed": [], "muted": [], "voice_clip": {"id": 0, "from": "", "audio": ""}, "used_words": [], "used_reroll": [], "surrender_votes": [], "round_end": 0, "round_num": 0, "used_reroll": [], "surrender_votes": [], "secret_pin": "1234", "max_rounds": 5, "game_over": False}
+state = {"players": {}, "drawer": None, "word": "", "category": "كوكتيل", "actions": [], "messages": [], "guessed": [], "muted": [], "voice_clip": {"id": 0, "from": "", "audio": ""}, "reaction": {"id": 0, "emoji": ""}, "used_words": [], "used_reroll": [], "surrender_votes": [], "round_end": 0, "round_num": 0, "used_reroll": [], "surrender_votes": [], "secret_pin": "1234", "max_rounds": 5, "game_over": False}
+
+def norm(t):
+    return t.strip().replace("أ","ا").replace("إ","ا").replace("آ","ا").replace("ة","ه").replace("ى","ي")
 
 def start_new_round():
     names = list(state["players"].keys())
@@ -230,6 +277,8 @@ def start_new_round():
     state["word"] = random.choice(pool)
     state["used_words"].append(state["word"])
     state["actions"] = []; state["guessed"] = []; state["surrender_votes"] = []; state["round_end"] = time.time() + 120
+    state["quake_at"] = random.randint(65, 95)
+    state["smoke_at"] = random.randint(25, 55)
     state["messages"].append(f"🔥 الجولة {state['round_num']}/{state['max_rounds']} - دور {state['drawer']}!")
 class GameHandler(BaseHTTPRequestHandler):
     def log_message(self, format, *args): pass
@@ -253,15 +302,15 @@ class GameHandler(BaseHTTPRequestHandler):
             res = dict(state)
             tl = max(0, int(state["round_end"] - time.time())) if state["drawer"] else 0
             res["time_left"] = tl
-            res["room_code"] = state["secret_pin"]; res["muted"] = state["muted"]; res["voice_clip"] = state["voice_clip"]
+            res["room_code"] = state["secret_pin"]; res["muted"] = state["muted"]; res["voice_clip"] = state["voice_clip"]; res["reaction"] = state["reaction"]
             w = state["word"]
             if state["drawer"] and w:
-                if tl <= 30:
-                    res["hint"] = w[0] + " " + " ".join("_" if c != " " else "  " for c in w[1:]) + f" ({len(w)} حروف)"
+                if tl <= 30 and len(w) > 2:
+                    res["hint"] = w[0] + " " + w[1] + " " + " ".join("_" if c != " " else "  " for c in w[2:]) + f" ({len(w)} حروف)"
                 elif tl <= 60:
-                    res["hint"] = " ".join("_" if c != " " else "  " for c in w) + f" ({len(w)} حروف)"
+                    res["hint"] = w[0] + " " + " ".join("_" if c != " " else "  " for c in w[1:]) + f" ({len(w)} حروف)"
                 else:
-                    res["hint"] = ""
+                    res["hint"] = " ".join("_" if c != " " else "  " for c in w) + f" ({len(w)} حروف)"
             else:
                 res["hint"] = ""
             self.send_response(200); self._cors(); self.send_header("Content-type", "application/json; charset=utf-8"); self.end_headers()
@@ -273,7 +322,7 @@ class GameHandler(BaseHTTPRequestHandler):
             if data.get("is_host"):
                 if data.get("max_rounds"):
                     state["max_rounds"] = int(data["max_rounds"])
-                state.update({"players": {}, "drawer": None, "actions": [], "messages": [], "guessed": [], "muted": [], "voice_clip": {"id": 0, "from": "", "audio": ""}, "used_words": [], "used_reroll": [], "surrender_votes": [], "round_num": 0, "used_reroll": [], "surrender_votes": [], "game_over": False, "secret_pin": str(random.randint(1000, 9999))})
+                state.update({"players": {}, "drawer": None, "actions": [], "messages": [], "guessed": [], "muted": [], "voice_clip": {"id": 0, "from": "", "audio": ""}, "reaction": {"id": 0, "emoji": ""}, "used_words": [], "used_reroll": [], "surrender_votes": [], "round_num": 0, "used_reroll": [], "surrender_votes": [], "game_over": False, "secret_pin": str(random.randint(1000, 9999))})
                 if data.get("category"): state["category"] = data["category"]
             elif str(data.get("pin", "")).strip() != str(state["secret_pin"]).strip():
                 self.send_response(403); self._cors(); self.end_headers(); return
@@ -308,6 +357,8 @@ class GameHandler(BaseHTTPRequestHandler):
                     state["messages"].append(f"🏳️ الكل وافق على الاستسلام! الكلمة كانت: {state['word']}")
                     start_new_round()
 
+        elif self.path == "/react":
+            state["reaction"] = {"id": time.time(), "emoji": data.get("emoji", "😂")}
         elif self.path == "/voice":
             if data["name"] not in state["muted"]:
                 state["voice_clip"] = {"id": time.time(), "from": data["name"], "audio": data["audio"]}
@@ -326,7 +377,7 @@ class GameHandler(BaseHTTPRequestHandler):
         elif self.path == "/guess":
             name, text = data["name"], data["text"].strip()
             if name != state["drawer"] and name not in state["guessed"] and not state["game_over"]:
-                if text == state["word"]:
+                if norm(text) == norm(state["word"]):
                     state["players"][name] += 100
                     state["guessed"].append(name)
                     state["messages"].append(f"🎉 {name} جابها صح وكسب +100 نقطة! جولة جديدة...")
