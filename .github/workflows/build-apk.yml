@@ -17,13 +17,10 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-      - name: Generate 3D Icon & Build APK
+      - name: Set Custom Icon & Build APK
         run: |
-          mkdir -p assets
           pip install pillow
-          python make_icon.py
-          cp assets/icon.png assets/icon-only.png
-          cp assets/icon.png assets/icon-foreground.png
+          python -c 'from PIL import Image; img=Image.open("assets/icon_raw").convert("RGBA").resize((1024,1024)); img.save("assets/icon.png"); img.save("assets/icon-only.png"); img.save("assets/icon-foreground.png")'
           npm install
           rm -rf android
           npx cap add android
